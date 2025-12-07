@@ -1,6 +1,6 @@
 import React, { useState } from 'react'
 import type { NodeRendererProps } from 'react-arborist'
-import { MdFolder, MdFolderOpen, MdChat } from 'react-icons/md'
+import { MdChat } from 'react-icons/md'
 import { useNavigate } from 'react-router-dom'
 
 import type { TreeNode } from '../types/chat'
@@ -28,11 +28,12 @@ export const CustomTreeNode: React.FC<NodeRendererProps<TreeNode>> = ({
   const getIcon = () => {
     switch (node.data.type) {
       case 'folder':
-        return node.isOpen ? (
-          <MdFolderOpen className="w-4 h-4 text-blue-500" />
-        ) : (
-          <MdFolder className="w-4 h-4 text-blue-500" />
-        )
+        // return node.isOpen ? (
+        //   <MdFolderOpen className="w-4 h-4 text-blue-500" />
+        // ) : (
+        //   <MdFolder className="w-4 h-4 text-blue-500" />
+        // )
+        return null
       case 'project':
       case 'tag':
         return null

@@ -15,7 +15,7 @@ networks:
 
 volumes:
   mysql_data:
-  jenkins_home:
+  # jenkins_home:  # 주석 처리 - dev만 실행
   # prometheus_data:  # 주석 처리 - ELK만 사용
   # grafana_data:     # 주석 처리 - ELK만 사용
   elasticsearch_data:
@@ -55,13 +55,13 @@ services:
       - devops-network
       - unified-dev-network  # 개발 환경 컨테이너 접근용
     depends_on:
-      - spring-boot-blue
-      # - spring-boot-green
-      - fastapi-blue
-      # - fastapi-green
-      - react-blue
-      # - react-green
-      - jenkins
+      - spring-boot-blue-prod
+      # - spring-boot-green-prod
+      - fastapi-blue-prod
+      # - fastapi-green-prod
+      - react-blue-prod
+      # - react-green-prod
+      # - jenkins  # 주석 처리 - dev만 실행
     logging:
       driver: "json-file"
       options:
@@ -80,32 +80,32 @@ services:
       - devops-network
 
   # ========================================
-  # Jenkins - CI/CD
+  # Jenkins - CI/CD (주석 처리 - dev만 실행)
   # ========================================
-  jenkins:
-    build:
-      context: ./jenkins
-      dockerfile: Dockerfile
-    container_name: jenkins-prod
-    restart: always
-    privileged: true
-    user: root
-    ports:
-      - "${JENKINS_AGENT_PORT}:50000"
-    environment:
-      - DOCKER_MOUNT_PATH=/home/ubuntu/S13P31E102
-    volumes:
-      - jenkins_home:/var/jenkins_home
-      - /var/run/docker.sock:/var/run/docker.sock
-      - ./:/workspace
-    networks:
-      - devops-network
-      - backend-network
-    logging:
-      driver: "json-file"
-      options:
-        max-size: "10m"
-        max-file: "3"
+  # jenkins:
+  #   build:
+  #     context: ./jenkins
+  #     dockerfile: Dockerfile
+  #   container_name: jenkins-prod
+  #   restart: always
+  #   privileged: true
+  #   user: root
+  #   ports:
+  #     - "${JENKINS_AGENT_PORT}:50000"
+  #   environment:
+  #     - DOCKER_MOUNT_PATH=/home/ubuntu/S13P31E102
+  #   volumes:
+  #     - jenkins_home:/var/jenkins_home
+  #     - /var/run/docker.sock:/var/run/docker.sock
+  #     - ./:/workspace
+  #   networks:
+  #     - devops-network
+  #     - backend-network
+  #   logging:
+  #     driver: "json-file"
+  #     options:
+  #       max-size: "10m"
+  #       max-file: "3"
 
   # ========================================
   # MySQL - 데이터베이스 (주석 처리 - 외부 RDS 사용)
@@ -154,19 +154,19 @@ services:
   # ========================================
   # Spring Boot (Blue Environment)
   # ========================================
-  spring-boot-blue:
+  spring-boot-blue-prod:  # 서비스 이름을 컨테이너 이름과 동일하게 변경
     image: prod-spring-boot-blue:latest
     build:
       context: ../back
       dockerfile: Dockerfile.prod
-    container_name: spring-boot-blue
+    container_name: spring-boot-blue-prod
     restart: always
     environment:
       SERVER_PORT: 8080
-      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILE}
-      SPRING_DATASOURCE_URL: ${SPRING_DB_URL}
-      SPRING_DATASOURCE_USERNAME: ${SPRING_DB_USERNAME}
-      SPRING_DATASOURCE_PASSWORD: ${SPRING_DB_PASSWORD}
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-prod}
+      SPRING_DATASOURCE_URL: ${SPRING_DATASOURCE_URL}
+      SPRING_DATASOURCE_USERNAME: ${SPRING_DATASOURCE_USERNAME}
+      SPRING_DATASOURCE_PASSWORD: ${SPRING_DATASOURCE_PASSWORD}
       MYSQL_HOST: ${MYSQL_HOST}
       MYSQL_PORT: ${MYSQL_PORT}
       REDIS_HOST: ${ELASTICACHE_ENDPOINT}
@@ -180,14 +180,22 @@ services:
       - devops-network
       - backend-network
     depends_on:
-      fastapi-blue:
+      fastapi-blue-prod:
         condition: service_started
+    deploy:
+      resources:
+        limits:
+          cpus: '2.0'
+          memory: 2G
+        reservations:
+          cpus: '1.0'
+          memory: 1G
     healthcheck:
       test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:8080/api/actuator/health"]
-      interval: 10s
-      timeout: 5s
-      retries: 3
-      start_period: 30s
+      interval: 30s
+      timeout: 10s
+      retries: 10
+      start_period: 180s
     logging:
       driver: "json-file"
       options:
@@ -206,10 +214,10 @@ services:
   #   restart: always
   #   environment:
   #     SERVER_PORT: 8080
-  #     SPRING_PROFILES_ACTIVE: ${SPRING_PROFILE}
-  #     SPRING_DATASOURCE_URL: ${SPRING_DB_URL}
-  #     SPRING_DATASOURCE_USERNAME: ${SPRING_DB_USERNAME}
-  #     SPRING_DATASOURCE_PASSWORD: ${SPRING_DB_PASSWORD}
+  #     SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-prod}
+  #     SPRING_DATASOURCE_URL: ${SPRING_DATASOURCE_URL}
+  #     SPRING_DATASOURCE_USERNAME: ${SPRING_DATASOURCE_USERNAME}
+  #     SPRING_DATASOURCE_PASSWORD: ${SPRING_DATASOURCE_PASSWORD}
   #     MYSQL_HOST: ${MYSQL_HOST}
   #     MYSQL_PORT: ${MYSQL_PORT}
   #     REDIS_HOST: ${ELASTICACHE_ENDPOINT}
@@ -239,12 +247,12 @@ services:
   # ========================================
   # FastAPI (Blue Environment)
   # ========================================
-  fastapi-blue:
+  fastapi-blue-prod:  # 서비스 이름을 컨테이너 이름과 동일하게 변경
     image: prod-fastapi-blue:latest
     build:
       context: ../ai
       dockerfile: Dockerfile.prod
-    container_name: fastapi-blue
+    container_name: fastapi-blue-prod
     restart: always
     environment:
       FASTAPI_ENV: ${FASTAPI_ENV}
@@ -267,7 +275,10 @@ services:
       PROJECT_ANALYSIS_MODEL: ${PROJECT_ANALYSIS_MODEL}
       QUERY_EXTRACT_MODEL: ${QUERY_EXTRACT_MODEL}
       CHAT_MODEL: ${CHAT_MODEL}
-      PORTFOLIO_MODEL: ${PORTFOLIO_MODEL}      
+      PORTFOLIO_MODEL: ${PORTFOLIO_MODEL}
+      USER_ANALYSIS_MODEL: ${USER_ANALYSIS_MODEL}
+      KPT_MODEL: ${KPT_MODEL}
+      ARCHITECTURE_MODEL: ${ARCHITECTURE_MODEL}
       GITHUB_TOKEN: ${GITHUB_TOKEN}
       GITHUB_API: ${GITHUB_API}
       REDIS_HOST: ${REDIS_HOST}
@@ -278,9 +289,19 @@ services:
       LANGCHAIN_API_KEY: ${LANGCHAIN_API_KEY}
       LANGCHAIN_PROJECT: ${LANGCHAIN_PROJECT}
       AES_PRIVATE_KEY: ${AES_PRIVATE_KEY}
+      RABBITMQ_URL: ${RABBITMQ_URL}
+      USER_ANALYSIS_QUEUE_NAME: ${USER_ANALYSIS_QUEUE_NAME}
     networks:
       - devops-network
       - backend-network
+    deploy:
+      resources:
+        limits:
+          cpus: '1.0'
+          memory: 1G
+        reservations:
+          cpus: '0.5'
+          memory: 512M
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
       interval: 10s
@@ -342,14 +363,14 @@ services:
   # ========================================
   # React (Blue Environment)
   # ========================================
-  react-blue:
+  react-blue-prod:  # 서비스 이름을 컨테이너 이름과 동일하게 변경
     image: prod-react-blue:latest
     build:
       context: ../front
       dockerfile: Dockerfile.prod
       args:
         VITE_API_BASE_URL: ${VITE_API_BASE_URL}
-    container_name: react-blue
+    container_name: react-blue-prod
     restart: always
     networks:
       - devops-network
@@ -555,12 +576,12 @@ services:
     container_name: kibana-prod
     restart: always
     ports:
-      - "${KIBANA_PORT}:5601"
+      - "5601:5601"
     environment:
       - SERVER_NAME=kibana-prod
       - SERVER_BASEPATH=/kibana
       - SERVER_REWRITEBASEPATH=true
-      - ELASTICSEARCH_HOSTS=${KIBANA_ELASTICSEARCH_HOSTS}
+      - ELASTICSEARCH_HOSTS=https://elasticsearch-prod:9200
       - I18N_LOCALE=${KIBANA_LOCALE}
       - TELEMETRY_ENABLED=false
       - TELEMETRY_OPTIN=false
@@ -570,6 +591,7 @@ services:
       - ELASTICSEARCH_PASSWORD=${KIBANA_ELASTICSEARCH_PASSWORD}
       - ELASTICSEARCH_SSL_CERTIFICATEAUTHORITIES=/usr/share/kibana/config/certificates/ca/ca.crt
       - ELASTICSEARCH_SSL_VERIFICATIONMODE=certificate
+      - NODE_OPTIONS="--max-old-space-size=2048"
     volumes:
       - kibana_data:/usr/share/kibana/data
       - ./monitoring/certificates:/usr/share/kibana/config/certificates:ro
@@ -579,6 +601,14 @@ services:
       - devops-network
     depends_on:
       - elasticsearch-prod
+    deploy:
+      resources:
+        limits:
+          cpus: '1.0'
+          memory: 2G
+        reservations:
+          cpus: '0.5'
+          memory: 1G
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:5601/kibana/api/status"]
       interval: 30s
@@ -676,3 +706,68 @@ services:
   #     options:
   #       max-size: "10m"
   #       max-file: "3"
+
+  # ========================================
+  # RabbitMQ Worker - 비동기 작업 처리 (운영)
+  # ========================================
+  rabbitmq-worker-prod:
+    image: prod-rabbitmq-worker:latest
+    build:
+      context: ../ai
+      dockerfile: Dockerfile.worker.prod
+    container_name: rabbitmq-worker-prod
+    restart: always
+    environment:
+      FASTAPI_ENV: ${FASTAPI_ENV}
+      DATABASE_URL: ${FASTAPI_DB_URL}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${MYSQL_DATABASE}
+      MYSQL_USER: ${MYSQL_USER}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+      MYSQL_PORT: ${MYSQL_PORT}
+      MYSQL_HOST: ${MYSQL_HOST}
+      SPRING_BASE_URL: ${SPRING_BASE_URL}
+      QDRANT_URL: ${QDRANT_URL}
+      GPT_URL: ${GPT_URL}
+      CLAUDE_URL: ${CLAUDE_URL}
+      GEMINI_URL: ${GEMINI_URL}
+      GMS_API_KEY: ${GMS_API_KEY}
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL}
+      TAG_MODEL: ${TAG_MODEL}
+      PROJECT_ANALYSIS_MODEL: ${PROJECT_ANALYSIS_MODEL}
+      QUERY_EXTRACT_MODEL: ${QUERY_EXTRACT_MODEL}
+      CHAT_MODEL: ${CHAT_MODEL}
+      PORTFOLIO_MODEL: ${PORTFOLIO_MODEL}
+      USER_ANALYSIS_MODEL: ${USER_ANALYSIS_MODEL}
+      KPT_MODEL: ${KPT_MODEL}
+      ARCHITECTURE_MODEL: ${ARCHITECTURE_MODEL}
+      GITHUB_TOKEN: ${GITHUB_TOKEN}
+      GITHUB_API: ${GITHUB_API}
+      REDIS_HOST: ${REDIS_HOST}
+      REDIS_PORT: ${REDIS_PORT}
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+      LANGCHAIN_TRACING_V2: ${LANGCHAIN_TRACING_V2}
+      LANGCHAIN_ENDPOINT: ${LANGCHAIN_ENDPOINT}
+      LANGCHAIN_API_KEY: ${LANGCHAIN_API_KEY}
+      LANGCHAIN_PROJECT: ${LANGCHAIN_PROJECT}
+      AES_PRIVATE_KEY: ${AES_PRIVATE_KEY}
+      RABBITMQ_URL: ${RABBITMQ_URL}
+      USER_ANALYSIS_QUEUE_NAME: ${USER_ANALYSIS_QUEUE_NAME}
+    networks:
+      - backend-network
+    depends_on:
+      rabbitmq-prod:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 512M
+        reservations:
+          cpus: '0.25'
+          memory: 256M
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
